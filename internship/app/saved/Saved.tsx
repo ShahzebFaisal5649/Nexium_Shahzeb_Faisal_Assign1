@@ -12,7 +12,8 @@ import { download, toast } from '../lib/toast'
 const TABS = [['saved', 'Saved'], ['collections', 'Collections'], ['mine', 'My quotes']] as const
 
 export default function Saved() {
-  const tab = TABS.find(([k]) => k === useSearchParams().get('tab'))?.[0] ?? 'saved'
+  const wanted = useSearchParams().get('tab')
+  const tab = TABS.find(([k]) => k === wanted)?.[0] ?? 'saved'
   const { library, user, ready } = useStore()
   const all = allQuotes(library)
   const saved = library.saved.flatMap((id) => all.find((q) => q.id === id) ?? [])

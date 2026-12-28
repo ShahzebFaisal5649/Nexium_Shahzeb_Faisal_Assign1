@@ -160,8 +160,8 @@ main { min-height: 72vh; }
 .filters .link-button { justify-self: start; }
 .result-count { color: var(--muted); font-size: .875rem; padding-bottom: 8px; border-bottom: 1px solid var(--ink); }
 .entries { list-style: none; }
-.entries li { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px 24px; padding: 28px 0; border-bottom: 1px solid var(--rule); animation: rise .5s var(--ease) both; }
-.shell .entries li { grid-template-columns: 100px minmax(0, 1fr); }
+.entries > li { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px 24px; padding: 28px 0; border-bottom: 1px solid var(--rule); animation: rise .5s var(--ease) both; }
+.shell .entries > li { grid-template-columns: 100px minmax(0, 1fr); }
 .entries blockquote { font: 400 1.55rem/1.35 var(--serif); max-width: 36ch; }
 .entries blockquote a { text-decoration: none; }
 .entries blockquote a:hover { color: var(--accent); }
@@ -325,7 +325,7 @@ legend { font-weight: 600; font-size: .85rem; margin-bottom: 6px; }
 @media (max-width: 560px) {
   .wrap { width: calc(100% - 32px); }
   .page { padding-top: 32px; }
-  .entries li, .shell .entries li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .entries > li, .shell .entries > li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .index a { grid-template-columns: minmax(0, 1fr) 32px; gap: 0 12px; }
   .index-line { grid-row: 2; grid-column: 1; }
   .index-count { grid-row: 1; grid-column: 2; }
