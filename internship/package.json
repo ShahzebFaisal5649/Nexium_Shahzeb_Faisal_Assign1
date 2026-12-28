@@ -1,8 +1,8 @@
 {
   "name": "quotegen",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "A small library of sourced quotes, built for the Nexium AI-First Web Development Internship (Assignment 1)",
+  "description": "A library of sourced quotes with accounts and collections, built for the Nexium AI-First Web Development Internship (Assignment 1)",
   "author": "Shahzeb Faisal",
   "license": "MIT",
   "repository": {
@@ -23,11 +23,13 @@
     "@fontsource/newsreader": "^5.2.10",
     "@fontsource/public-sans": "^5.2.7",
     "next": "^16.5.3",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "0.180.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.3.16",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

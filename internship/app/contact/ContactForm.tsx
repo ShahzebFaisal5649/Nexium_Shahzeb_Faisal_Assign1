@@ -1,16 +1,19 @@
 'use client'
+import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
+import { bySlug } from '../lib/quotes'
 
 const ISSUES = 'https://github.com/ShahzebFaisal5649/Nexium_Shahzeb_Faisal_Assign1/issues/new'
 
 export default function ContactForm() {
   const [kind, setKind] = useState('Wrong attribution')
-  const [message, setMessage] = useState('')
+  const asked = bySlug(useSearchParams().get('quote') ?? '')
+  const [message, setMessage] = useState(asked ? `About this line: "${asked.text}" (${asked.author}, ${asked.source})\n\n` : '')
   const href = `${ISSUES}?${new URLSearchParams({ title: kind, body: message })}`
 
   return (
     <form
-      className="own-form"
+      className="stack own-form"
       onSubmit={(e) => {
         e.preventDefault()
         window.open(href, '_blank', 'noopener,noreferrer')

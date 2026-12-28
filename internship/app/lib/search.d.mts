@@ -1,9 +1,8 @@
-export interface Quote {
-  id: string
-  topic: string
-  text: string
-  author: string
-  source: string
-}
-export function findQuotes(pool: Quote[], query: string): Quote[]
-export function quoteOfTheDay(pool: Quote[], date?: Date): Quote
+import type { Quote } from './quotes'
+export function findQuotes<T extends Quote>(pool: T[], query: string): T[]
+export function quoteOfTheDay<T>(pool: T[], date?: Date): T
+export function dayNumber(date: Date): number
+export function fold(s: string): string
+export function slugify(s: string): string
+export function eraOf(year: number): string
+export const ERAS: string[]

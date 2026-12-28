@@ -3,6 +3,8 @@ module.exports = {
   poweredByHeader: false,
   devIndicators: false,
   turbopack: { root: __dirname },
+  // The database drivers are loaded by Node at run time, not bundled.
+  serverExternalPackages: ['pg', '@electric-sql/pglite'],
   async headers() {
     return [
       {

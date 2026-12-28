@@ -7,7 +7,7 @@ const W = 2.2 // page width in scene units
 const H = 3
 const TEX_W = 704
 const TEX_H = 960
-const REST = -0.42
+const REST = -0.62
 
 function wrap(c: CanvasRenderingContext2D, text: string, width: number) {
   const lines: string[] = []
@@ -29,7 +29,7 @@ function paint(canvas: HTMLCanvasElement, quote: Quote, side: 'left' | 'right') 
   c.textAlign = 'center'
   const mid = TEX_W / 2
   if (side === 'left') {
-    c.fillStyle = '#9c2f1c'
+    c.fillStyle = '#1f5c46'
     c.fillRect(mid - 40, 270, 80, 6)
     c.fillStyle = '#1d1b18'
     c.font = 'italic 64px Newsreader, Georgia, serif'
@@ -38,7 +38,7 @@ function paint(canvas: HTMLCanvasElement, quote: Quote, side: 'left' | 'right') 
     c.fillStyle = '#5c574e'
     c.font = '34px "Public Sans", Arial, sans-serif'
     wrap(c, quote.source, 540).forEach((l, i) => c.fillText(l, mid, 390 + author.length * 72 + i * 48))
-    c.fillText(quote.topic.toUpperCase(), mid, TEX_H - 70)
+    c.fillText((quote.topic ?? 'your own').toUpperCase(), mid, TEX_H - 70)
   } else {
     let size = 76
     let lines: string[]
@@ -72,7 +72,7 @@ function bend(mesh: THREE.Mesh, p: number, lift: number) {
 }
 
 /** An open book. The current quote is printed on it, and changing the quote turns a leaf. */
-export default function Book({ quote, onTurn }: { quote: Quote; onTurn: () => void }) {
+export default function Book({ quote, onTurn }: { quote: Quote; onTurn: (by: number) => void }) {
   const host = useRef<HTMLDivElement>(null)
   const show = useRef<(q: Quote) => void>(() => {})
   const latest = useRef(quote)
@@ -92,6 +92,7 @@ export default function Book({ quote, onTurn }: { quote: Quote; onTurn: () => vo
     const still = window.matchMedia('(prefers-reduced-motion: reduce)')
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap
     el.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
@@ -99,9 +100,10 @@ export default function Book({ quote, onTurn }: { quote: Quote; onTurn: () => vo
     const book = new THREE.Group()
     scene.add(book)
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a62, 2.1))
-    const sun = new THREE.DirectionalLight(0xfff4e0, 1.1)
-    sun.position.set(-3, 3, 6)
+    scene.add(new THREE.HemisphereLight(0xfff8ec, 0x35483f, 1.55))
+    const sun = new THREE.DirectionalLight(0xffedcc, 1.75)
+    sun.position.set(-3.5, 3.5, 5)
+    Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 4, bottom: -4 })
     sun.castShadow = true
     sun.shadow.mapSize.set(1024, 1024)
     sun.shadow.bias = -0.0005
@@ -114,11 +116,18 @@ export default function Book({ quote, onTurn }: { quote: Quote; onTurn: () => vo
       mesh.castShadow = mesh.receiveShadow = true
       book.add(mesh)
     }
-    box(W * 2 + 0.3, H + 0.2, 0.08, 0x7d2416, 0, 0, -0.27) // cover boards
-    box(0.14, H + 0.2, 0.1, 0x5e1b10, 0, 0, -0.25) // spine
-    box(W, H, 0.2, 0xe6dfcf, -W / 2 - 0.01, 0, -0.13) // page blocks
-    box(W, H, 0.2, 0xe6dfcf, W / 2 + 0.01, 0, -0.13)
-    box(0.07, H * 0.5, 0.02, 0x9c2f1c, 0.05, -H * 0.36, 0.06) // ribbon marker
+    box(W * 2 + 0.3, H + 0.2, 0.08, 0x7a2c1f, 0, 0, -0.29) // cover boards
+    box(0.16, H + 0.2, 0.1, 0x5a2016, 0, 0, -0.27) // spine
+    // Page blocks are thin sheets with a small offset each, so the fore edge reads as paper.
+    for (let i = 0; i < 9; i++) {
+      const inset = (8 - i) * 0.006
+      for (const side of [-1, 1]) box(W - inset, H - inset, 0.021, i % 2 ? 0xd8d0bd : 0xede7d8, side * (W / 2 + 0.01 - inset / 2), 0, -0.235 + i * 0.022)
+    }
+    box(0.07, H * 0.26, 0.02, 0xd9b36c, 0.05, -H * 0.4, 0.06) // ribbon marker
+    const desk = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.38 }))
+    desk.position.z = -0.36
+    desk.receiveShadow = true
+    book.add(desk)
 
     const canvases = [0, 1, 2, 3].map(() => Object.assign(document.createElement('canvas'), { width: TEX_W, height: TEX_H }))
     const textures = canvases.map((cv) => {
@@ -169,7 +178,8 @@ export default function Book({ quote, onTurn }: { quote: Quote; onTurn: () => vo
     let frame = 0
     let shown: Quote | null = null
     let started = 0
-    const tilt = { x: REST, y: 0, tx: REST, ty: 0 }
+    // The book swings in from a low angle the first time it appears.
+    const tilt = still.matches ? { x: REST, y: 0, z: 0, tx: REST, ty: 0 } : { x: -1.25, y: -0.55, z: 0.22, tx: REST, ty: 0 }
 
     const settle = () => {
       started = 0
@@ -190,10 +200,12 @@ export default function Book({ quote, onTurn }: { quote: Quote; onTurn: () => vo
         if (k < 1) busy = true
         else settle()
       }
-      tilt.x += (tilt.tx - tilt.x) * 0.12
-      tilt.y += (tilt.ty - tilt.y) * 0.12
+      tilt.x += (tilt.tx - tilt.x) * 0.07
+      tilt.y += (tilt.ty - tilt.y) * 0.07
       if (Math.abs(tilt.tx - tilt.x) + Math.abs(tilt.ty - tilt.y) > 0.001) busy = true
-      book.rotation.set(tilt.x, tilt.y, 0)
+      tilt.z += (0 - tilt.z) * 0.07
+      if (Math.abs(tilt.z) > 0.001) busy = true
+      book.rotation.set(tilt.x, tilt.y, tilt.z)
       renderer.render(scene, camera)
       if (busy) request()
     }
@@ -229,7 +241,7 @@ export default function Book({ quote, onTurn }: { quote: Quote; onTurn: () => vo
       renderer.setSize(w, h)
       camera.aspect = w / h
       const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-      camera.position.z = Math.max((H + 0.35) / 2 / half, (W * 2 + 1.1) / 2 / (half * camera.aspect))
+      camera.position.z = Math.max((H + 0.3) / 2 / half, (W * 2 + 0.85) / 2 / (half * camera.aspect))
       camera.updateProjectionMatrix()
       request()
     }
@@ -253,7 +265,15 @@ export default function Book({ quote, onTurn }: { quote: Quote; onTurn: () => vo
       tilt.ty = 0
       request()
     }
-    const click = () => turn.current()
+    // A tap turns forward; a tap on the left page or a swipe to the right turns back.
+    let downX = 0
+    const down = (e: PointerEvent) => { downX = e.clientX }
+    const click = (e: MouseEvent) => {
+      const r = el.getBoundingClientRect()
+      const dx = e.clientX - downX
+      turn.current(Math.abs(dx) > 40 ? (dx < 0 ? 1 : -1) : e.clientX < r.left + r.width / 2 ? -1 : 1)
+    }
+    el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerleave', leave)
     el.addEventListener('click', click)
@@ -269,6 +289,7 @@ export default function Book({ quote, onTurn }: { quote: Quote; onTurn: () => vo
       cancelAnimationFrame(frame)
       sizes.disconnect()
       seen.disconnect()
+      el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerleave', leave)
       el.removeEventListener('click', click)
@@ -280,6 +301,7 @@ export default function Book({ quote, onTurn }: { quote: Quote; onTurn: () => vo
       })
       textures.forEach((t) => t.dispose())
       renderer.dispose()
+      renderer.forceContextLoss()
       renderer.domElement.remove()
     }
   }, [])
@@ -291,5 +313,5 @@ export default function Book({ quote, onTurn }: { quote: Quote; onTurn: () => vo
 
   // Without WebGL the quote text beside the book carries everything.
   if (failed) return <div className="book-flat" aria-hidden><span>{quote.author.charAt(0)}</span></div>
-  return <div ref={host} className="book-stage" aria-hidden title="Click the book to turn the page" />
+  return <div ref={host} className="book-stage" aria-hidden title="Tap the right page to go on, the left page to go back" />
 }
