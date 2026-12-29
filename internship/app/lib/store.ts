@@ -6,6 +6,7 @@ import { toast } from './toast'
 
 export type { Library }
 export interface User { name: string; email: string; since: string }
+export interface Postcard { id: string; text: string; author: string; source: string; message: string; sender: string; paper: string; sent: string }
 export interface State {
   ready: boolean
   accounts: 'checking' | 'ready' | 'unavailable'
@@ -113,7 +114,7 @@ export async function merge(data: unknown) {
 export async function signIn(mode: 'login' | 'register', fields: Record<string, string>) {
   const { user } = await api<{ user: User }>(`auth/${mode}`, fields)
   const device = readDevice()
-  const carried = device.saved.length + device.own.length + device.collections.length
+  const carried = device.saved.length + device.own.length + device.collections.length + Object.keys(device.learning).length
   let { library } = await api<{ library: Library }>('library')
   if (carried) {
     library = (await api<{ library: Library }>('library', { merge: device })).library

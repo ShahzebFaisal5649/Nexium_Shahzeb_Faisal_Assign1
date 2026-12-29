@@ -2,9 +2,19 @@
  * The reader's library and the changes that can be made to it. The browser applies the same
  * operations the server stores, so signed-out and signed-in behaviour match.
  */
-export const LIMITS = { text: 500, author: 80, source: 160, name: 60, about: 280, note: 500, saved: 1000, own: 300, collections: 50, items: 300 }
+export const LIMITS = { text: 500, author: 80, source: 160, name: 60, about: 280, note: 500, message: 280, sender: 40, postcards: 100, saved: 1000, own: 300, collections: 50, items: 300 }
 
-export const EMPTY = Object.freeze({ saved: [], notes: {}, own: [], collections: [] })
+export const EMPTY = Object.freeze({ saved: [], notes: {}, own: [], collections: [], learning: {} })
+
+/** Days to wait before a line comes back, by how well it is known. */
+export const INTERVALS = [0, 1, 3, 7, 14, 30]
+export const PAPER_KEYS = ['chalk', 'clay', 'peacock', 'umber', 'sand']
+
+/** The next step after a review: up one box when recalled, back to the start when not. */
+export function review(entry, recalled, today) {
+  const box = recalled ? Math.min(INTERVALS.length - 1, (entry?.box ?? 0) + 1) : 0
+  return { box, due: today + INTERVALS[box] }
+}
 
 const clean = (value, max) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '')
 export const isQuoteId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 80
@@ -39,6 +49,13 @@ export function checkOp(op) {
       return isColId(id) && isQuoteId(quoteId) ? { type, id, quoteId } : null
     case 'col.move':
       return isColId(id) && isQuoteId(quoteId) && (op.by === 1 || op.by === -1) ? { type, id, quoteId, by: op.by } : null
+    case 'learn.set': {
+      const ok = Number.isInteger(op.box) && op.box >= 0 && op.box < INTERVALS.length && Number.isInteger(op.due) && op.due >= 0 && op.due < 100_000
+      // keep: used by imports, so an older backup never overwrites newer progress.
+      return ok && isQuoteId(quoteId) ? { type, quoteId, box: op.box, due: op.due, ...(op.keep === true && { keep: true }) } : null
+    }
+    case 'learn.drop':
+      return isQuoteId(quoteId) ? { type, quoteId } : null
     default:
       return null
   }
@@ -75,6 +92,7 @@ export function applyOp(lib, op) {
         ...next,
         own: next.own.filter((q) => q.id !== op.id),
         collections: next.collections.map((c) => ({ ...c, items: without(c.items, op.id) })),
+        learning: applyOp(next, { type: 'learn.drop', quoteId: op.id }).learning,
       }
     }
     case 'col.put': {
@@ -97,6 +115,16 @@ export function applyOp(lib, op) {
         ;[items[from], items[to]] = [items[to], items[from]]
         return { ...c, items }
       })
+    case 'learn.set': {
+      const has = Object.hasOwn(lib.learning, op.quoteId)
+      if ((has && op.keep) || (!has && Object.keys(lib.learning).length >= LIMITS.saved)) return lib
+      return { ...lib, learning: { ...lib.learning, [op.quoteId]: { box: op.box, due: op.due } } }
+    }
+    case 'learn.drop': {
+      const learning = { ...lib.learning }
+      delete learning[op.quoteId]
+      return { ...lib, learning }
+    }
     default:
       return lib
   }
@@ -113,5 +141,6 @@ export function operationsFrom(data) {
     ops.push({ type: 'col.put', id: c?.id, name: c?.name, about: c?.about })
     for (const quoteId of list(c?.items).slice(0, LIMITS.items)) ops.push({ type: 'col.add', id: c?.id, quoteId })
   }
+  for (const [quoteId, entry] of Object.entries(data?.learning ?? {}).slice(0, LIMITS.saved)) ops.push({ type: 'learn.set', quoteId, box: entry?.box, due: entry?.due, keep: true })
   return ops.map(checkOp).filter(Boolean)
 }

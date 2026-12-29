@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from 'next'
 import Link from 'next/link'
-import '@fontsource/newsreader/400.css'
-import '@fontsource/newsreader/400-italic.css'
-import '@fontsource/newsreader/600.css'
-import '@fontsource/public-sans/400.css'
-import '@fontsource/public-sans/600.css'
+import '@fontsource/libre-caslon-display/400.css'
+import '@fontsource/libre-caslon-text/400.css'
+import '@fontsource/libre-caslon-text/400-italic.css'
+import '@fontsource/libre-caslon-text/700.css'
+import '@fontsource/libre-franklin/400.css'
+import '@fontsource/libre-franklin/600.css'
 import './globals.css'
 import SiteHeader from './components/SiteHeader'
 import Toasts from './components/Toasts'
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   description: 'A library of quotes, each with the work it comes from. Save them, sort them into collections, add your own and make cards.',
   authors: [{ name: 'Shahzeb Faisal', url: 'https://github.com/ShahzebFaisal5649' }],
 }
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 }
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#a8503a' }
 
 // Applies the saved theme before the first paint.
 const THEME = `try{var t=localStorage.getItem('quotegen:theme');if(t)document.documentElement.dataset.theme=t}catch(e){}`
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav aria-label="Footer">
               <Link href="/quotes">Library</Link>
               <Link href="/authors">Authors</Link>
+              <Link href="/learn">Learn by heart</Link>
               <Link href="/checked">Often misattributed</Link>
               <Link href="/about">About</Link>
               <Link href="/contact">Contact</Link>

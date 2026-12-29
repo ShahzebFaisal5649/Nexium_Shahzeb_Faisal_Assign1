@@ -5,11 +5,12 @@ import { useState } from 'react'
 import QuoteList from '../components/QuoteList'
 import Dialog from '../components/Dialog'
 import { LIMITS } from '../lib/library.mjs'
+import Postcards from './Postcards'
 import type { Quote } from '../lib/quotes'
 import { allQuotes, dispatch, merge, newId, useStore } from '../lib/store'
 import { download, toast } from '../lib/toast'
 
-const TABS = [['saved', 'Saved'], ['collections', 'Collections'], ['mine', 'My quotes']] as const
+const TABS = [['saved', 'Saved'], ['collections', 'Collections'], ['mine', 'My quotes'], ['postcards', 'Postcards']] as const
 
 export default function Saved() {
   const wanted = useSearchParams().get('tab')
@@ -17,7 +18,7 @@ export default function Saved() {
   const { library, user, ready } = useStore()
   const all = allQuotes(library)
   const saved = library.saved.flatMap((id) => all.find((q) => q.id === id) ?? [])
-  const counts = { saved: saved.length, collections: library.collections.length, mine: library.own.length }
+  const counts = { saved: saved.length, collections: library.collections.length, mine: library.own.length, postcards: null }
 
   const show = (key: string) => window.history.replaceState(null, '', key === 'saved' ? '/saved' : `/saved?tab=${key}`)
 
@@ -62,7 +63,8 @@ export default function Saved() {
           {!ready ? <div className="skeleton" />
             : tab === 'saved' ? <SavedTab quotes={saved} notes={library.notes} />
             : tab === 'collections' ? <CollectionsTab />
-            : <MineTab />}
+            : tab === 'mine' ? <MineTab />
+            : <Postcards />}
         </div>
       </div>
     </section>

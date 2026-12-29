@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { findQuotes, quoteOfTheDay, slugify } from '../app/lib/search.mjs'
-import { EMPTY, applyOp, checkOp, operationsFrom } from '../app/lib/library.mjs'
+import { findQuotes, maskWords, quoteOfTheDay, slugify } from '../app/lib/search.mjs'
+import { EMPTY, applyOp, checkOp, operationsFrom, review } from '../app/lib/library.mjs'
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../app/lib/${name}`, import.meta.url), 'utf8'))
 const rows = read('quotes.json')
@@ -55,4 +55,15 @@ test('library operations reject junk and keep collections consistent', () => {
   assert.deepEqual(gone.saved, ['a'])
   assert.deepEqual(gone.collections[0].items, ['a'])
   assert.deepEqual(applyOp(lib, { type: 'col.move', id: 'c1', quoteId: 'a', by: 1 }).collections[0].items, ['own:1', 'a'])
+})
+
+test('practice hides more as a line is better known, and the schedule steps out', () => {
+  const line = 'one two three four five six'
+  const hidden = (box) => maskWords(line, box).filter((w) => w.hidden).length
+  assert.deepEqual([0, 2, 3, 5].map(hidden), [2, 3, 6, 6])
+  assert.ok(maskWords(line, 3).every((w) => w.hint) && maskWords(line, 4).every((w) => !w.hint))
+  let entry = { box: 0, due: 100 }
+  for (const day of [100, 101, 104, 111, 125, 155]) entry = review(entry, true, day)
+  assert.deepEqual(entry, { box: 5, due: 185 })
+  assert.deepEqual(review(entry, false, 200), { box: 0, due: 200 })
 })

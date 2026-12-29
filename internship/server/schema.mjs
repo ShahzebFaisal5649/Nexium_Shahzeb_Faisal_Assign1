@@ -1,6 +1,6 @@
 // Every table lives in the "quotegen" schema: the production database is shared with other apps.
 export const SCHEMA = 'quotegen'
-export const VERSION = 1
+export const VERSION = 2
 
 export const TABLES = [
   `create table if not exists quotegen.meta (id int primary key, version int not null)`,
@@ -26,4 +26,14 @@ export const TABLES = [
      user_id text not null, collection_id text not null, quote_id text not null, position int not null,
      primary key (user_id, collection_id, quote_id),
      foreign key (user_id, collection_id) references quotegen.collections(user_id, id) on delete cascade)`,
+  `create table if not exists quotegen.learning (
+     user_id text not null references quotegen.users(id) on delete cascade, quote_id text not null,
+     box int not null, due int not null, primary key (user_id, quote_id))`,
+  // A postcard keeps its own copy of the words, so it reads the same if the quote is later edited.
+  `create table if not exists quotegen.postcards (
+     id text primary key, user_id text not null references quotegen.users(id) on delete cascade,
+     text text not null, author text not null, source text not null,
+     message text not null default '', sender text not null, paper text not null,
+     created_at timestamptz not null default now())`,
+  `create index if not exists postcards_user on quotegen.postcards (user_id, created_at)`,
 ]

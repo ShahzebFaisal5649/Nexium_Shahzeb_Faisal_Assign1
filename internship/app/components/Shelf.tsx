@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { ERAS } from '../lib/search.mjs'
 import { AUTHORS, type Author } from '../lib/quotes'
+import { dispose, plaster, windowBars, wood as timber } from '../lib/scene'
 
-export const ERA_COLOURS: Record<string, string> = { Ancient: '#8a6a32', '1500 to 1799': '#7a2c1f', '19th century': '#1f5c46', '1900 onwards': '#2f4858' }
+export const ERA_COLOURS: Record<string, string> = { Ancient: '#8a5c17', '1500 to 1799': '#6e2a3a', '19th century': '#0f6e8c', '1900 onwards': '#2e1b16' }
 const BOOKS = [...AUTHORS].sort((a, b) => a.year - b.year || a.name.localeCompare(b.name))
 
 // Spine thickness grows with the number of quotes, so the shelf is also a chart of the library.
@@ -19,15 +20,15 @@ function spine(author: Author, w: number, h: number) {
   const c = canvas.getContext('2d')!
   c.fillStyle = ERA_COLOURS[author.era]
   c.fillRect(0, 0, canvas.width, canvas.height)
-  c.fillStyle = '#d9b36c'
+  c.fillStyle = '#eadfce'
   for (const y of [26, 38, canvas.height - 42, canvas.height - 30]) c.fillRect(0, y, canvas.width, 4)
   c.translate(canvas.width / 2, canvas.height / 2)
   c.rotate(Math.PI / 2)
-  c.fillStyle = '#f7f1e1'
+  c.fillStyle = '#fdf6ea'
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   let size = Math.min(46, canvas.width * 0.62)
-  do c.font = `${size--}px Newsreader, Georgia, serif`
+  do c.font = `${size--}px "Libre Caslon Text", Georgia, serif`
   while (c.measureText(author.name).width > canvas.height - 110 && size > 14)
   c.fillText(author.name, 0, 2)
   const texture = new THREE.CanvasTexture(canvas)
@@ -48,7 +49,7 @@ export default function Shelf() {
     const el = host.current!
     let renderer: THREE.WebGLRenderer
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+      renderer = new THREE.WebGLRenderer({ antialias: true })
     } catch {
       setFailed(true)
       return
@@ -61,18 +62,21 @@ export default function Shelf() {
 
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100)
-    scene.add(new THREE.HemisphereLight(0xfff6e6, 0x3a2c1c, 1.7))
+    scene.add(new THREE.HemisphereLight(0xffeeda, 0x5a2c1e, 1.6))
     const sun = new THREE.DirectionalLight(0xffe9c4, 1.6)
     sun.position.set(-4, 6, 9)
     sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
     Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10 })
     sun.shadow.normalBias = 0.03
+    sun.shadow.radius = 4
     scene.add(sun)
+    const wall = plaster(60, 44, -0.95)
+    scene.add(wall, windowBars(sun.position, new THREE.Vector3(8.5, 3, -0.95)))
 
     const shelf = new THREE.Group()
     scene.add(shelf)
-    const wood = new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.75 })
+    const wood = timber('#6f432a')
     const pages = new THREE.MeshStandardMaterial({ color: 0xe9e2d0, roughness: 0.95 })
     const unit = new THREE.BoxGeometry(1, 1, 1)
     let meshes: THREE.Mesh[] = []
@@ -189,7 +193,7 @@ export default function Shelf() {
       request()
     }, { threshold: 0.15 })
     seen.observe(el)
-    document.fonts.load('40px Newsreader').finally(() => {
+    document.fonts.load('40px "Libre Caslon Text"').finally(() => {
       ready = true
       resize()
     })
@@ -252,6 +256,8 @@ export default function Shelf() {
       el.removeEventListener('click', click)
       textures.forEach((t) => t.dispose())
       materials.forEach((m) => m.dispose())
+      dispose(scene)
+      wood.map?.dispose()
       wood.dispose()
       pages.dispose()
       unit.dispose()

@@ -2,6 +2,7 @@
 import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
+import SendPostcard from '../components/SendPostcard'
 import { DEFAULT_CARD, FONTS, FORMATS, PAPERS, cardName, drawCard, type CardOptions } from '../lib/card'
 import { QUOTES, cap, type Quote } from '../lib/quotes'
 import { quoteOfTheDay } from '../lib/search.mjs'
@@ -71,7 +72,7 @@ export default function Studio() {
       <h1>Card studio</h1>
       <p className="lede">Choose a line, set it, and take it with you. Drag the card to turn it over.</p>
       <div className="studio">
-        <form className="studio-controls" onSubmit={(e) => e.preventDefault()}>
+        <div className="studio-controls">
           <label>Quote
             <select value={key(quote)} onChange={(e) => setChoice(e.target.value)}>
               {library.own.length > 0 && <optgroup label="Your quotes">{library.own.map((q) => <option key={q.id} value={q.id}>{q.text.slice(0, 60)}</option>)}</optgroup>}
@@ -91,9 +92,10 @@ export default function Studio() {
           <div className="row">
             <button type="button" className="btn btn-solid" onClick={save}>Download PNG</button>
             <button type="button" className="btn" onClick={copy}>Copy image</button>
+            <SendPostcard quote={quote} paper={safe.paper} />
           </div>
           <p className="muted small">{FORMATS[safe.format].w} by {FORMATS[safe.format].h} pixels</p>
-        </form>
+        </div>
         <CardStage quote={quote} options={safe} />
       </div>
     </section>

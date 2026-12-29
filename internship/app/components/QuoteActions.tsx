@@ -2,8 +2,9 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import type { Quote } from '../lib/quotes'
+import { dayNumber } from '../lib/search.mjs'
 import { dispatch, useStore } from '../lib/store'
-import { copyText } from '../lib/toast'
+import { copyText, toast } from '../lib/toast'
 import CollectButton from './CollectButton'
 
 export default function QuoteActions({ quote }: { quote: Quote }) {
@@ -11,6 +12,7 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
   const [speaking, setSpeaking] = useState(false)
   const [canSpeak, setCanSpeak] = useState(false)
   const saved = library.saved.includes(quote.id)
+  const learning = Boolean(library.learning[quote.id])
   const line = `"${quote.text}" (${quote.author}, ${quote.source})`
 
   useEffect(() => setCanSpeak('speechSynthesis' in window), [])
@@ -41,6 +43,10 @@ export default function QuoteActions({ quote }: { quote: Quote }) {
     <div className="actions">
       <button className="btn" aria-pressed={saved} onClick={() => dispatch({ type: saved ? 'unsave' : 'save', quoteId: quote.id })}>{saved ? 'Saved' : 'Save'}</button>
       <CollectButton quoteId={quote.id} />
+      <button className="btn" aria-pressed={learning} title="Practise this line until you know it" onClick={() => {
+        dispatch(learning ? { type: 'learn.drop', quoteId: quote.id } : { type: 'learn.set', quoteId: quote.id, box: 0, due: dayNumber(new Date()) })
+        toast(learning ? 'Taken out of practice' : 'Added to Learn by heart')
+      }}>{learning ? 'Learning' : 'Learn'}</button>
       <button className="btn" onClick={() => copyText(line)}>Copy</button>
       <button className="btn" onClick={share}>Share</button>
       <Link className="btn" href={`/studio?quote=${encodeURIComponent(quote.slug ?? quote.id)}`}>Make card</Link>

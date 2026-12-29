@@ -34,7 +34,7 @@ export default function Account() {
           <h1>Account</h1>
           <p className="notice">Accounts are unavailable right now. Everything else still works, and what you save is kept on this device.</p>
         </>
-      ) : <SignIn count={library.saved.length + library.collections.length} />}
+      ) : <SignIn count={library.saved.length + library.collections.length + Object.keys(library.learning).length} />}
       <div className="settings"><Appearance /></div>
     </section>
   )
@@ -101,7 +101,7 @@ function Settings({ user }: { user: User }) {
           toast('Account deleted')
         })}>
           <h2>Delete account</h2>
-          <p className="muted small">Removes your saved quotes, notes, collections, shared links and own quotes. Download a backup from My library first if you want one.</p>
+          <p className="muted small">Removes your saved quotes, notes, collections, shared links, postcards, learning progress and own quotes. Download a backup from My library first if you want one.</p>
           <label>Your password<input name="password" type="password" required autoComplete="current-password" /></label>
           {remove.error}
           <button className="btn danger" disabled={remove.busy}>Delete account</button>

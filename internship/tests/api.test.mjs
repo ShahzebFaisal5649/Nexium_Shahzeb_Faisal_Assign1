@@ -101,3 +101,43 @@ test('repeated wrong passwords are slowed down', async () => {
   for (let i = 0; i < 9; i++) status = (await me('POST', 'auth/login', { email: 'a@example.com', password: 'nope-nope' })).status
   assert.equal(status, 429)
 })
+
+test('a stranger\'s wrong guesses do not lock the owner out', async () => {
+  await client('20')('POST', 'auth/register', account('f@example.com'))
+  const stranger = client('21')
+  for (let i = 0; i < 9; i++) await stranger('POST', 'auth/login', { email: 'f@example.com', password: 'nope-nope' })
+  assert.equal((await client('22')('POST', 'auth/login', account('f@example.com'))).status, 200)
+})
+
+test('learning progress is stored per reader, and imports do not overwrite it', async () => {
+  const me = client('30')
+  await me('POST', 'auth/register', account('g@example.com'))
+  const set = await me('POST', 'library', { ops: [{ type: 'learn.set', quoteId: QUOTE, box: 3, due: 20000 }, { type: 'learn.set', quoteId: 'not-a-quote', box: 1, due: 1 }] })
+  assert.deepEqual(set.data.library.learning, { [QUOTE]: { box: 3, due: 20000 } })
+  const merged = await me('POST', 'library', { merge: { learning: { [QUOTE]: { box: 0, due: 1 } } } })
+  assert.equal(merged.data.library.learning[QUOTE].box, 3)
+  assert.equal((await me('POST', 'library', { ops: [{ type: 'learn.set', quoteId: QUOTE, box: 9, due: 1 }] })).status, 400)
+  const gone = await me('POST', 'library', { ops: [{ type: 'learn.drop', quoteId: QUOTE }] })
+  assert.deepEqual(gone.data.library.learning, {})
+})
+
+test('postcards can be read by link but listed and removed only by their sender', async () => {
+  const me = client('40'), other = client('41')
+  await me('POST', 'auth/register', account('h@example.com'))
+  await other('POST', 'auth/register', account('i@example.com'))
+  assert.equal((await client('42')('POST', 'postcards', { quoteId: QUOTE })).status, 401)
+  assert.equal((await me('POST', 'postcards', { quoteId: 'nothing' })).status, 404)
+  const made = await me('POST', 'postcards', { quoteId: QUOTE, message: ' For you.\n\n\n\nSoon. ', paper: 'neon' })
+  const card = made.data.postcard
+  assert.equal(card.paper, 'chalk')
+  assert.equal(card.message, 'For you.\n\nSoon.')
+  assert.equal(card.sender, 'Reader')
+  const seen = await client('43')('GET', `postcard?id=${card.id}`)
+  assert.equal(seen.data.postcard.author, 'Henry David Thoreau')
+  assert.ok(!JSON.stringify(seen.data).includes('h@example.com'))
+  assert.equal((await other('GET', 'postcards')).data.postcards.length, 0)
+  assert.equal((await other('POST', 'postcards/delete', { id: card.id })).status, 404)
+  assert.equal((await me('GET', 'postcards')).data.postcards.length, 1)
+  assert.equal((await me('POST', 'postcards/delete', { id: card.id })).status, 200)
+  assert.equal((await client('44')('GET', `postcard?id=${card.id}`)).status, 404)
+})

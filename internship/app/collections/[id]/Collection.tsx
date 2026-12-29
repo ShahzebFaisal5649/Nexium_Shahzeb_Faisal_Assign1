@@ -2,7 +2,9 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import Booklet from '../../components/Booklet'
 import Dialog from '../../components/Dialog'
+import Present from '../../components/Present'
 import QuoteList from '../../components/QuoteList'
 import { LIMITS } from '../../lib/library.mjs'
 import { search } from '../../lib/quotes'
@@ -15,6 +17,7 @@ export default function Collection({ id }: { id: string }) {
   const [edit, setEdit] = useState<{ name: string; about: string } | null>(null)
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
+  const [presenting, setPresenting] = useState(false)
   const col = library.collections.find((c) => c.id === id)
 
   if (!ready) return <section className="wrap page"><div className="skeleton" /></section>
@@ -50,6 +53,8 @@ export default function Collection({ id }: { id: string }) {
       <div className="shell">
         <aside className="side">
           <button className="btn btn-solid" onClick={() => setAdding(true)}>Add quotes</button>
+          <button className="btn" disabled={!quotes.length} onClick={() => setPresenting(true)}>Present</button>
+          <button className="btn" disabled={!quotes.length} onClick={() => window.print()}>Print booklet</button>
           <button className="btn" onClick={() => setEdit({ name: col.name, about: col.about })}>Rename</button>
           <button className="btn" disabled={!quotes.length} onClick={() => download(`${col.name.replace(/[^\w]+/g, '-')}.txt`, quotes.map((q) => `"${q.text}"\n${q.author}, ${q.source}`).join('\n\n'))}>Download as text</button>
           <button className="btn danger" onClick={() => {
@@ -89,6 +94,9 @@ export default function Collection({ id }: { id: string }) {
           ) : <div className="empty"><h2>This collection is empty.</h2><p>Use Add quotes, or press Collect on any quote.</p></div>}
         </div>
       </div>
+
+      <Booklet name={col.name} about={col.about} quotes={quotes} />
+      {presenting && quotes.length > 0 && <Present name={col.name} quotes={quotes} onClose={() => setPresenting(false)} />}
 
       <Dialog open={edit !== null} onClose={() => setEdit(null)} label="Rename collection">
         <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!edit!.name.trim()) return; dispatch({ type: 'col.put', id, ...edit! }); setEdit(null) }}>

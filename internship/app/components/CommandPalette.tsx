@@ -27,7 +27,7 @@ function Panel({ onClose }: { onClose: () => void }) {
   const pages: Item[] = ([
     ['Library: all quotes', '/quotes'], ['Authors and the bookshelf', '/authors'], ['Quote of the day', '/today'], ['Card studio', '/studio'],
     ['My saved quotes', '/saved'], ['My collections', '/saved?tab=collections'], ['Write a quote of my own', '/saved?tab=mine'],
-    ['Account and settings', '/account'], ['Often misattributed', '/checked'], ['About', '/about'], ['Report a mistake', '/contact'],
+    ['Learn by heart', '/learn'], ['My postcards', '/saved?tab=postcards'], ['Account and settings', '/account'], ['Often misattributed', '/checked'], ['About', '/about'], ['Report a mistake', '/contact'],
   ] as const).map(([title, href]) => ({ group: 'Go to', title, run: go(href) }))
   const actions: Item[] = [
     { group: 'Actions', title: 'Open a random quote', run: () => router.push(`/quotes/${QUOTES[Math.floor(Math.random() * QUOTES.length)].slug}`) },

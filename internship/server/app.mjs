@@ -2,7 +2,7 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import rows from '../app/lib/quotes.json' with { type: 'json' }
-import { LIMITS, checkOp, operationsFrom } from '../app/lib/library.mjs'
+import { LIMITS, PAPER_KEYS, checkOp, operationsFrom } from '../app/lib/library.mjs'
 import { getDb } from './db.mjs'
 
 const derive = promisify(scrypt)
@@ -63,6 +63,7 @@ function readName(value) {
 async function startSession(ctx, userId) {
   const token = randomBytes(32).toString('base64url')
   await ctx.db.query('delete from quotegen.sessions where expires_at < now()')
+  await ctx.db.query('delete from quotegen.rate_limits where reset_at < now()')
   await ctx.db.query(`insert into quotegen.sessions (token_hash, user_id, expires_at) values ($1, $2, now() + make_interval(days => $3))`, [sha(token), userId, DAYS])
   ctx.setCookie(token, DAYS * 86400)
 }
@@ -72,7 +73,9 @@ async function loadLibrary(q, userId) {
   const own = await q('select id, text, author, source from quotegen.own_quotes where user_id = $1 order by created_at desc, id', [userId])
   const cols = await q('select id, name, about, share_id from quotegen.collections where user_id = $1 order by created_at, id', [userId])
   const items = await q('select collection_id, quote_id from quotegen.collection_items where user_id = $1 order by position', [userId])
+  const learning = await q('select quote_id, box, due from quotegen.learning where user_id = $1', [userId])
   return {
+    learning: Object.fromEntries(learning.map((l) => [l.quote_id, { box: l.box, due: l.due }])),
     saved: saves.map((s) => s.quote_id),
     notes: Object.fromEntries(saves.filter((s) => s.note).map((s) => [s.quote_id, s.note])),
     own,
@@ -110,6 +113,7 @@ async function storeOp(q, uid, op) {
     case 'own.remove':
       await q('delete from quotegen.saves where user_id = $1 and quote_id = $2', [uid, op.id])
       await q('delete from quotegen.collection_items where user_id = $1 and quote_id = $2', [uid, op.id])
+      await q('delete from quotegen.learning where user_id = $1 and quote_id = $2', [uid, op.id])
       await q('delete from quotegen.own_quotes where user_id = $1 and id = $2', [uid, op.id])
       return
     case 'col.put': {
@@ -136,6 +140,20 @@ async function storeOp(q, uid, op) {
     case 'col.take':
       await q('delete from quotegen.collection_items where user_id = $1 and collection_id = $2 and quote_id = $3', [uid, op.id, op.quoteId])
       return
+    case 'learn.set': {
+      const has = (await q('select 1 from quotegen.learning where user_id = $1 and quote_id = $2', [uid, op.quoteId])).length
+      if (has && op.keep) return
+      if (!has && ((await count(q, 'learning', uid)) >= LIMITS.saved || !(await known(q, uid, op.quoteId)))) return
+      await q(
+        `insert into quotegen.learning (user_id, quote_id, box, due) values ($1, $2, $3, $4)
+         on conflict (user_id, quote_id) do update set box = excluded.box, due = excluded.due`,
+        [uid, op.quoteId, op.box, op.due],
+      )
+      return
+    }
+    case 'learn.drop':
+      await q('delete from quotegen.learning where user_id = $1 and quote_id = $2', [uid, op.quoteId])
+      return
     case 'col.move': {
       const items = await q('select quote_id, position from quotegen.collection_items where user_id = $1 and collection_id = $2 order by position', [uid, op.id])
       const from = items.findIndex((i) => i.quote_id === op.quoteId)
@@ -147,6 +165,9 @@ async function storeOp(q, uid, op) {
     }
   }
 }
+
+const line = (value, max) => String(value ?? '').replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max)
+const publicCard = (c) => ({ id: c.id, text: c.text, author: c.author, source: c.source, message: c.message, sender: c.sender, paper: c.paper, sent: new Date(c.created_at).toISOString() })
 
 const routes = {
   'GET me': { open: true, run: async ({ me }) => ({ available: true, user: me ? publicUser(me) : null }) },
@@ -173,13 +194,16 @@ const routes = {
     async run(ctx) {
       const email = readEmail(ctx.body.email)
       await limit(ctx.db, `login:${ctx.ip}`, 30, 15)
-      await limit(ctx.db, `login:${email}`, 8, 15)
+      // The tight limit is per address and network, so a stranger cannot lock someone else out;
+      // the wide one still slows guessing spread across many networks.
+      await limit(ctx.db, `login:${ctx.ip}:${email}`, 8, 15)
+      await limit(ctx.db, `login:${email}`, 100, 15)
       const [user] = await ctx.db.query('select * from quotegen.users where email = $1', [email])
       // The same work is done for an unknown address, so timing does not reveal which emails exist.
       const stored = user?.password ?? `s1$${'0'.repeat(32)}$${'0'.repeat(128)}`
       const ok = await checkPassword(String(ctx.body.password ?? '').slice(0, 200), stored)
       if (!user || !ok) throw new Fail(401, 'That email and password do not match.')
-      await ctx.db.query('delete from quotegen.rate_limits where key = $1', [`login:${email}`])
+      await ctx.db.query('delete from quotegen.rate_limits where key = $1 or key = $2', [`login:${ctx.ip}:${email}`, `login:${email}`])
       await startSession(ctx, user.id)
       return { user: publicUser(user) }
     },
@@ -251,6 +275,47 @@ const routes = {
       )
       if (!row) throw new Fail(404, 'That collection was not found.')
       return { shareId: row.share_id }
+    },
+  },
+
+  'GET postcards': {
+    run: async ({ db, me }) => ({ postcards: (await db.query('select * from quotegen.postcards where user_id = $1 order by created_at desc, id', [me.id])).map(publicCard) }),
+  },
+
+  'POST postcards': {
+    async run({ db, me, body }) {
+      await limit(db, `postcard:${me.id}`, 30, 60)
+      const quoteId = String(body.quoteId ?? '')
+      let quote = LIBRARY_IDS.get(quoteId)
+      if (!quote) [quote] = await db.query('select text, author, source from quotegen.own_quotes where user_id = $1 and id = $2', [me.id, quoteId])
+      if (!quote) throw new Fail(404, 'That quote was not found. Save your own quotes before sending them.')
+      const paper = PAPER_KEYS.includes(body.paper) ? body.paper : PAPER_KEYS[0]
+      const sender = line(body.sender, LIMITS.sender).replace(/\n/g, ' ') || me.name
+      const [size] = await db.query('select count(*)::int as n from quotegen.postcards where user_id = $1', [me.id])
+      if (size.n >= LIMITS.postcards) throw new Fail(409, `You can keep up to ${LIMITS.postcards} postcards. Delete an old one first.`)
+      const [card] = await db.query(
+        `insert into quotegen.postcards (id, user_id, text, author, source, message, sender, paper)
+         values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
+        [randomBytes(12).toString('base64url'), me.id, quote.text, quote.author, quote.source, line(body.message, LIMITS.message), sender, paper],
+      )
+      return { postcard: publicCard(card) }
+    },
+  },
+
+  'POST postcards/delete': {
+    async run({ db, me, body }) {
+      const [row] = await db.query('delete from quotegen.postcards where id = $1 and user_id = $2 returning id', [String(body.id ?? ''), me.id])
+      if (!row) throw new Fail(404, 'That postcard was not found.')
+      return { ok: true }
+    },
+  },
+
+  'GET postcard': {
+    open: true,
+    async run({ db, query }) {
+      const [card] = await db.query('select * from quotegen.postcards where id = $1', [String(query.id ?? '')])
+      if (!card) throw new Fail(404, 'This postcard was taken back, or the link is wrong.')
+      return { postcard: publicCard(card) }
     },
   },
 

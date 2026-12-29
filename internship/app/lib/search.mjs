@@ -36,3 +36,14 @@ export function quoteOfTheDay(pool, date = new Date()) {
   while (gcd(stride, n) !== 1) stride += 1
   return pool[(((dayNumber(date) * stride) % n) + n) % n]
 }
+
+/**
+ * A line with some words taken out for practice. The better it is known, the more is hidden:
+ * every third word, then every second, then everything but first letters, then everything.
+ */
+export function maskWords(text, box) {
+  return text.split(/\s+/).map((word, i) => {
+    const hidden = box >= 3 ? true : box === 2 ? i % 2 === 1 : i % 3 === 2
+    return { word, hidden, hint: hidden && box === 3 }
+  })
+}

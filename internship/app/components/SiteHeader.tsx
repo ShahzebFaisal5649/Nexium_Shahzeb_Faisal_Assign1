@@ -6,7 +6,7 @@ import { useStore } from '../lib/store'
 import CommandPalette from './CommandPalette'
 import { flipTheme, isDark } from '../lib/theme'
 
-const LINKS = [['/quotes', 'Library'], ['/authors', 'Authors'], ['/today', 'Today'], ['/studio', 'Studio'], ['/saved', 'My library']]
+const LINKS = [['/quotes', 'Library'], ['/authors', 'Authors'], ['/today', 'Today'], ['/learn', 'Learn'], ['/studio', 'Studio'], ['/saved', 'My library']]
 
 export default function SiteHeader() {
   const path = usePathname()
@@ -38,8 +38,9 @@ export default function SiteHeader() {
   }, [])
 
   return (
-    <header className={`site-header ${path === '/' ? 'on-hero' : ''}`}>
-      <div className="wrap">
+    <header className="site-header">
+      <div className="wrap masthead">
+        <button className="search-button" onClick={() => setPalette(true)}><span>Search</span><kbd>Ctrl K</kbd></button>
         <Link href="/" className="wordmark">QuoteGen</Link>
         <nav aria-label="Main" className={menu ? 'open' : ''} id="main-nav">
           {LINKS.map(([href, label]) => (
@@ -50,7 +51,6 @@ export default function SiteHeader() {
           <Link href="/account" className="nav-account" aria-current={path === '/account' ? 'page' : undefined}>{user ? 'Account' : 'Sign in'}</Link>
         </nav>
         <div className="header-tools">
-          <button className="search-button" onClick={() => setPalette(true)}><span>Search</span><kbd>Ctrl K</kbd></button>
           <button className="link-button" onClick={flipTheme} aria-label={`Switch to ${dark ? 'light' : 'dark'} theme`}>{dark ? 'Light' : 'Dark'}</button>
           <Link href="/account" className="account-link">{user ? user.name.split(' ')[0] : 'Sign in'}</Link>
           <button className="menu-button" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}>{menu ? 'Close' : 'Menu'}</button>

@@ -1,15 +1,20 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { FORMATS, PAPERS, drawCard, type CardOptions } from '../lib/card'
+import { CARD_FONTS, FORMATS, PAPERS, drawCard, wrapText, type CardOptions } from '../lib/card'
+import { dispose, plaster, windowBars } from '../lib/scene'
 import type { Quote } from '../lib/quotes'
 
 /** The card as a real sheet of stock: drag to turn it in the light and see the back. */
-export default function CardStage({ quote, options }: { quote: Quote; options: CardOptions }) {
+export default function CardStage({ quote, options, note, flips = 0 }: { quote: Quote; options: CardOptions; note?: { message: string; sender: string }; flips?: number }) {
+  const flip = useRef<() => void>(() => {})
+  const flipped = useRef(flips)
   const host = useRef<HTMLDivElement>(null)
   const flat = useRef<HTMLCanvasElement>(null)
   const update = useRef<(q: Quote, o: CardOptions) => void>(() => {})
   const latest = useRef({ quote, options })
+  const letter = useRef(note)
+  letter.current = note
   const [failed, setFailed] = useState(false)
   latest.current = { quote, options }
 
@@ -18,7 +23,7 @@ export default function CardStage({ quote, options }: { quote: Quote; options: C
     if (!el) return
     let renderer: THREE.WebGLRenderer
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+      renderer = new THREE.WebGLRenderer({ antialias: true })
     } catch {
       setFailed(true)
       return
@@ -31,17 +36,15 @@ export default function CardStage({ quote, options }: { quote: Quote; options: C
 
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60)
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xa8a596, 2.55))
-    const lamp = new THREE.DirectionalLight(0xfff0d8, 1.25)
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb0a298, 2.55))
+    const lamp = new THREE.DirectionalLight(0xfff3e0, 1.3)
     lamp.position.set(-3, 4, 6)
     lamp.castShadow = true
-    lamp.shadow.mapSize.set(1024, 1024)
+    lamp.shadow.mapSize.set(2048, 2048)
     lamp.shadow.normalBias = 0.02
+    lamp.shadow.radius = 5
     scene.add(lamp)
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.22 }))
-    wall.position.z = -1.6
-    wall.receiveShadow = true
-    scene.add(wall)
+    scene.add(plaster(40, 30, -1.6, 0x7a3b2a), windowBars(lamp.position, new THREE.Vector3(3.6, 2.1, -1.6)))
 
     const front = document.createElement('canvas')
     const back = document.createElement('canvas')
@@ -96,12 +99,30 @@ export default function CardStage({ quote, options }: { quote: Quote; options: C
       c.lineWidth = 4
       c.strokeRect(50, 50, w - 100, h - 100)
       c.fillStyle = paper.ink
-      c.textAlign = 'center'
-      c.font = 'italic 96px Newsreader, Georgia, serif'
-      c.fillText('QuoteGen', w / 2, h / 2)
-      c.font = '34px "Public Sans", Arial, sans-serif'
-      c.fillStyle = paper.soft
-      c.fillText(q.source.length > 52 ? `${q.source.slice(0, 50)}…` : q.source, w / 2, h / 2 + 80)
+      const sent = letter.current
+      if (sent) {
+        // The back of a postcard carries the message and who sent it.
+        c.textAlign = 'left'
+        let size = 56
+        let lines: string[]
+        for (;;) {
+          c.font = `${size}px "Libre Caslon Text", Georgia, serif`
+          lines = sent.message.split('\n').flatMap((part) => (part ? wrapText(c, part, w - 220) : ['']))
+          if (lines.length * size * 1.45 <= h - 420 || size <= 22) break
+          size -= 3
+        }
+        lines.forEach((l, i) => c.fillText(l, 110, 190 + i * size * 1.45))
+        c.font = 'italic 52px "Libre Caslon Text", Georgia, serif'
+        c.textAlign = 'right'
+        c.fillText(sent.sender, w - 110, h - 140)
+      } else {
+        c.textAlign = 'center'
+        c.font = '96px "Libre Caslon Text", Georgia, serif'
+        c.fillText('QuoteGen', w / 2, h / 2)
+        c.font = '34px "Libre Franklin", Arial, sans-serif'
+        c.fillStyle = paper.soft
+        c.fillText(q.source.length > 52 ? `${q.source.slice(0, 50)}…` : q.source, w / 2, h / 2 + 80)
+      }
       // A texture cannot change size once uploaded, so a new format gets new textures.
       if (shape !== o.format) {
         shape = o.format
@@ -159,6 +180,10 @@ export default function CardStage({ quote, options }: { quote: Quote; options: C
       turn.ty += e.key === 'ArrowLeft' ? -Math.PI : Math.PI
       request()
     }
+    flip.current = () => {
+      turn.ty += Math.PI
+      request()
+    }
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
@@ -166,7 +191,7 @@ export default function CardStage({ quote, options }: { quote: Quote; options: C
     el.addEventListener('keydown', key)
 
     let gone = false
-    Promise.all(['40px Newsreader', 'italic 40px Newsreader', '600 40px "Public Sans"'].map((f) => document.fonts.load(f))).finally(() => {
+    Promise.all(CARD_FONTS.map((f) => document.fonts.load(f))).finally(() => {
       if (!gone) update.current(latest.current.quote, latest.current.options)
     })
 
@@ -181,9 +206,8 @@ export default function CardStage({ quote, options }: { quote: Quote; options: C
       el.removeEventListener('pointerup', up)
       el.removeEventListener('pointercancel', up)
       el.removeEventListener('keydown', key)
-      card.geometry.dispose()
-      wall.geometry.dispose()
-      ;[edge, faceA, faceB, wall.material as THREE.Material].forEach((m) => m.dispose())
+      dispose(scene)
+      edge.dispose()
       frontMap.dispose()
       backMap.dispose()
       renderer.dispose()
@@ -196,6 +220,11 @@ export default function CardStage({ quote, options }: { quote: Quote; options: C
     update.current(quote, options)
     if (failed && flat.current) drawCard(flat.current, quote, options)
   }, [quote, options, failed])
+
+  useEffect(() => {
+    if (flips !== flipped.current) flip.current()
+    flipped.current = flips
+  }, [flips])
 
   const label = `Card preview: ${quote.text} ${quote.author}`
   if (failed) return <canvas ref={flat} className="card-flat" role="img" aria-label={label} />

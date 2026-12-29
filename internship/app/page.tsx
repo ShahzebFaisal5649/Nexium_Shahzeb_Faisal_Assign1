@@ -53,13 +53,13 @@ export default function Home() {
         <div className="wrap split split-even">
           <Reveal>
             <h2>Give a line its own page</h2>
-            <p>Pick the paper, type and shape, turn the card in your hand, then download it. The source goes on the card with the words.</p>
-            <Link className="btn btn-gold" href="/studio">Open the card studio</Link>
+            <p>Pick the paper, type and shape and turn the card in your hand. Download it, or send it as a postcard with a few words of your own on the back.</p>
+            <Link className="btn btn-chalk" href="/studio">Open the card studio</Link>
           </Reveal>
           <Reveal className="fan" delay={120}>
-            <CardPreview quote={card('Little strokes')} options={{ ...DEFAULT_CARD, paper: 'oxblood' }} />
+            <CardPreview quote={card('Little strokes')} options={{ ...DEFAULT_CARD, paper: 'peacock' }} />
             <CardPreview quote={card('Hope is the thing')} options={DEFAULT_CARD} />
-            <CardPreview quote={card('Tread softly')} options={{ ...DEFAULT_CARD, paper: 'slate', font: 'italic' }} />
+            <CardPreview quote={card('Tread softly')} options={{ ...DEFAULT_CARD, paper: 'sand', font: 'italic' }} />
           </Reveal>
         </div>
       </section>
@@ -75,9 +75,9 @@ export default function Home() {
             </div>
           </div>
           <dl className="points">
-            <div><dt>Collections</dt><dd>Group lines for a speech, a lesson or a hard week, order them and share a read-only link.</dd></div>
+            <div><dt>Collections</dt><dd>Group lines for a speech or a lesson, present them full screen, print a booklet or share a link.</dd></div>
             <div><dt>Your own quotes</dt><dd>Write down what a teacher or grandparent said, with where you heard it.</dd></div>
-            <div><dt>Notes</dt><dd>Add a private note to any saved line: why it mattered, or where you used it.</dd></div>
+            <div><dt>Learn by heart</dt><dd>Practise a line with words missing until you can say it without looking. <Link href="/learn">Start practising</Link>.</dd></div>
             <div><dt>Often misattributed</dt><dd>Famous lines that their supposed authors did not write. <Link href="/checked">See the list</Link>.</dd></div>
           </dl>
         </Reveal>

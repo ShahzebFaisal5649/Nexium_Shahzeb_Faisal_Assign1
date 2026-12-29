@@ -7,17 +7,18 @@ export const FORMATS = {
   wide: { label: 'Wide 16:9', w: 1600, h: 900 },
 }
 export const PAPERS = {
-  ivory: { label: 'Ivory', bg: '#f4f1e8', ink: '#1a1f1c', soft: '#55605a', mark: '#1f5c46' },
-  bottle: { label: 'Bottle', bg: '#173a2d', ink: '#f2efe4', soft: '#b5c4bb', mark: '#d9b36c' },
-  ink: { label: 'Ink', bg: '#141716', ink: '#eeebe2', soft: '#9da59f', mark: '#d9b36c' },
-  oxblood: { label: 'Oxblood', bg: '#6d2419', ink: '#f8efe4', soft: '#dcbfb2', mark: '#f0cf9a' },
-  slate: { label: 'Slate', bg: '#d9dedb', ink: '#17211d', soft: '#47534d', mark: '#7a2c1f' },
+  chalk: { label: 'Chalk', bg: '#f6f1ea', ink: '#2e1b16', soft: '#6d564d', mark: '#0f6e8c' },
+  clay: { label: 'Terracotta', bg: '#a8503a', ink: '#fdf8f1', soft: '#fbe6da', mark: '#fdf8f1' },
+  peacock: { label: 'Peacock', bg: '#0c5a73', ink: '#f6f1ea', soft: '#c4dbe2', mark: '#f0b49c' },
+  umber: { label: 'Umber', bg: '#2e1b16', ink: '#f6f1ea', soft: '#c6b1a6', mark: '#e08a70' },
+  sand: { label: 'Sand', bg: '#e6d8c3', ink: '#2e1b16', soft: '#5f483d', mark: '#8e3f2c' },
 }
 export const FONTS = {
-  serif: { label: 'Newsreader', body: 'Newsreader, Georgia, serif', style: '' },
-  italic: { label: 'Italic', body: 'Newsreader, Georgia, serif', style: 'italic ' },
-  sans: { label: 'Public Sans', body: '"Public Sans", Arial, sans-serif', style: '' },
+  serif: { label: 'Caslon', body: '"Libre Caslon Text", Georgia, serif', style: '' },
+  italic: { label: 'Italic', body: '"Libre Caslon Text", Georgia, serif', style: 'italic ' },
+  sans: { label: 'Franklin', body: '"Libre Franklin", Arial, sans-serif', style: '' },
 }
+export const CARD_FONTS = ['40px "Libre Caslon Text"', 'italic 40px "Libre Caslon Text"', '40px "Libre Franklin"', '600 40px "Libre Franklin"']
 export interface CardOptions {
   format: keyof typeof FORMATS
   paper: keyof typeof PAPERS
@@ -26,7 +27,7 @@ export interface CardOptions {
   source: boolean
   border: boolean
 }
-export const DEFAULT_CARD: CardOptions = { format: 'portrait', paper: 'ivory', font: 'serif', align: 'left', source: true, border: false }
+export const DEFAULT_CARD: CardOptions = { format: 'portrait', paper: 'chalk', font: 'serif', align: 'left', source: true, border: false }
 
 export function wrapText(c: CanvasRenderingContext2D, text: string, width: number) {
   const lines: string[] = []
@@ -73,7 +74,7 @@ export function drawCard(canvas: HTMLCanvasElement, quote: Quote, o: CardOptions
 
   const top = pad + 70
   const bottom = h - pad - (o.source ? 130 : 70)
-  let size = o.format === 'wide' ? 84 : 92
+  let size = o.format === 'wide' ? 78 : 84
   let lines: string[]
   for (;;) {
     c.font = `${font.style}${size}px ${font.body}`
@@ -94,11 +95,11 @@ export function drawCard(canvas: HTMLCanvasElement, quote: Quote, o: CardOptions
     while (c.measureText(t).width > width && t.length > 4) t = `${t.slice(0, -2).trimEnd()}…`.replace('……', '…')
     return t
   }
-  c.font = '600 40px "Public Sans", Arial, sans-serif'
+  c.font = '600 40px "Libre Franklin", Arial, sans-serif'
   c.fillText(fit(quote.author), x, h - pad - (o.source ? 52 : 0))
   if (o.source) {
     c.fillStyle = paper.soft
-    c.font = '30px "Public Sans", Arial, sans-serif'
+    c.font = '30px "Libre Franklin", Arial, sans-serif'
     c.fillText(fit(quote.source), x, h - pad)
   }
 }

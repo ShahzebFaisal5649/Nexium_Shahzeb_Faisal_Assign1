@@ -21,8 +21,9 @@ export default function About() {
       <p>There is no AI here: searching matches topics, words and author names in a fixed list.</p>
       <h2>What is stored</h2>
       <p>
-        Signed out, your saves, notes, collections and own quotes stay in your browser. With an account they are stored
-        on the server with your name, email and a salted hash of your password. You can delete the account, and
+        Signed out, your saves, notes, collections, learning progress and own quotes stay in your browser. With an account
+        they are stored on the server with your name, email and a salted hash of your password, along with any postcards
+        you send. You can delete the account, and
         everything in it, from the <Link href="/account">account page</Link>.
       </p>
       <h2>Learning objectives of the assignment</h2>
@@ -32,7 +33,7 @@ export default function About() {
         <li>Responsive, accessible styling</li>
       </ul>
       <h2>Built with</h2>
-      <p>Next.js, React, TypeScript, Postgres and three.js. Type is set in Newsreader and Public Sans.</p>
+      <p>Next.js, React, TypeScript, Postgres and three.js. Type is set in Libre Caslon and Libre Franklin.</p>
     </section>
   )
 }
