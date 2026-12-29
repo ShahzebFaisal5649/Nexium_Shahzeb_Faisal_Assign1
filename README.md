@@ -20,14 +20,13 @@ Live: https://quotegen-ai.vercel.app. Full documentation: [docs/QuoteGen-Documen
 - Optional accounts, read-only share links for collections, text download, backup and restore, read aloud, light and dark themes
 - A list of famous lines that are often credited to the wrong person
 
-Without an account everything except postcards is saved in the browser. The library is a fixed list in `internship/app/lib/quotes.json`; there is no AI.
+Without an account everything except postcards is saved in the browser. The library is a fixed list in `app/lib/quotes.json`; there is no AI.
 
 ## Run it
 
-The app is in the `internship` folder. Needs Node.js 20.9 or newer.
+Needs Node.js 20.9 or newer.
 
 ```bash
-cd internship
 npm ci
 npm run dev        # http://localhost:3000, accounts use an in-memory database
 ```
@@ -42,7 +41,7 @@ In development, set `PGLITE_DIR` to a folder to keep accounts between restarts. 
 
 ## Deploy
 
-On Vercel, set the project's root directory to `internship`. `internship/vercel.json` selects the Next.js preset.
+`vercel.json` selects the Next.js preset; keep the Vercel project root at the top of the repo.
 
 | Variable | Purpose |
 | --- | --- |
