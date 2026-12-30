@@ -9,6 +9,9 @@ export default function ContactForm() {
   const [kind, setKind] = useState('Wrong attribution')
   const asked = bySlug(useSearchParams().get('quote') ?? '')
   const [message, setMessage] = useState(asked ? `About this line: "${asked.text}" (${asked.author}, ${asked.source})\n\n` : '')
+  const [agreed, setAgreed] = useState(false)
+  // Anything sent goes to a public page, so contact details are stopped before they get there.
+  const personal = /[^\s@]+@[^\s@]+\.[^\s@]+|\+?\d(?:[\s().-]?\d){9,}/.test(message)
   const href = `${ISSUES}?${new URLSearchParams({ title: kind, body: message })}`
 
   return (
@@ -16,7 +19,7 @@ export default function ContactForm() {
       className="stack own-form"
       onSubmit={(e) => {
         e.preventDefault()
-        window.open(href, '_blank', 'noopener,noreferrer')
+        if (!personal && agreed) window.open(href, '_blank', 'noopener,noreferrer')
       }}
     >
       <label>About
@@ -29,8 +32,12 @@ export default function ContactForm() {
       <label>Message
         <textarea required rows={5} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />
       </label>
-      <p className="note">GitHub issues are public and need a GitHub account. Do not include private details.</p>
-      <button className="btn btn-solid">Open draft on GitHub</button>
+      {personal && <p className="form-error" role="alert">Your message looks like it has an email address or phone number. Remove it: everyone can read what you post.</p>}
+      <label className="agree">
+        <input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+        <span>I understand this becomes a public GitHub issue that anyone can read. Posting it needs a GitHub account.</span>
+      </label>
+      <button className="btn btn-solid" disabled={personal}>Open draft on GitHub</button>
     </form>
   )
 }

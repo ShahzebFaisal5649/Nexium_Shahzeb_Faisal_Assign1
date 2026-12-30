@@ -1,6 +1,6 @@
 // Every table lives in the "quotegen" schema: the production database is shared with other apps.
 export const SCHEMA = 'quotegen'
-export const VERSION = 2
+export const VERSION = 3
 
 export const TABLES = [
   `create table if not exists quotegen.meta (id int primary key, version int not null)`,
@@ -36,4 +36,6 @@ export const TABLES = [
      message text not null default '', sender text not null, paper text not null,
      created_at timestamptz not null default now())`,
   `create index if not exists postcards_user on quotegen.postcards (user_id, created_at)`,
+  // Version 3: hash of the one-time code that resets a forgotten password.
+  `alter table quotegen.users add column if not exists recovery_hash text`,
 ]

@@ -265,6 +265,7 @@ legend { font-weight: 600; font-size: .85rem; margin-bottom: 6px; }
 .card input, .card select { background: var(--paper); }
 .notice { border-left: 3px solid var(--accent); background: var(--raised); padding: 14px 18px; max-width: 62ch; }
 .form-error { color: var(--danger); font-size: .9rem; }
+.own-form label.agree { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; }
 .settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 40px; margin-top: 56px; }
 .settings > * { border-top: 1px solid var(--ink); padding-top: 18px; }
 .prose { max-width: 800px; }

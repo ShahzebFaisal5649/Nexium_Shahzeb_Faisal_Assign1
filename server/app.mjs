@@ -42,7 +42,7 @@ async function limit(db, key, max, minutes) {
   if (row.hits > max) throw new Fail(429, 'Too many attempts. Please wait a few minutes and try again.')
 }
 
-const publicUser = (u) => ({ name: u.name, email: u.email, since: new Date(u.created_at).toISOString() })
+const publicUser = (u) => ({ name: u.name, email: u.email, since: new Date(u.created_at).toISOString(), hasRecoveryCode: !!u.recovery_hash })
 
 function readEmail(value) {
   const email = String(value ?? '').trim().toLowerCase()
@@ -58,6 +58,16 @@ function readName(value) {
   const name = String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)
   if (!name) throw new Fail(400, 'Enter your name.')
   return name
+}
+
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const recoveryHash = (code) => sha(String(code ?? '').slice(0, 40).replace(/[\s-]/g, '').toUpperCase())
+
+/** A new code replaces the old one. It is shown once; only its hash is stored. */
+async function newRecoveryCode(ctx, userId) {
+  const code = [...randomBytes(12)].map((byte) => LETTERS[byte % 32]).join('')
+  await ctx.db.query('update quotegen.users set recovery_hash = $2 where id = $1', [userId, recoveryHash(code)])
+  return code.match(/.{4}/g).join(' ')
 }
 
 async function startSession(ctx, userId) {
@@ -185,7 +195,31 @@ const routes = {
       )
       if (!user) throw new Fail(409, 'An account with that email already exists. Sign in instead.')
       await startSession(ctx, user.id)
-      return { user: publicUser(user) }
+      // Given at sign-up, so nobody has to remember to make one before they need it.
+      const recoveryCode = await newRecoveryCode(ctx, user.id)
+      return { user: { ...publicUser(user), hasRecoveryCode: true }, recoveryCode }
+    },
+  },
+
+  'POST auth/recover': {
+    open: true,
+    async run(ctx) {
+      const email = readEmail(ctx.body.email)
+      const password = readPassword(ctx.body.password)
+      await limit(ctx.db, `recover:${ctx.ip}`, 10, 60)
+      await limit(ctx.db, `recover:${ctx.ip}:${email}`, 5, 15)
+      // One statement, so a code cannot be used twice.
+      const [user] = await ctx.db.query(
+        'update quotegen.users set password = $3, recovery_hash = null where email = $1 and recovery_hash = $2 returning *',
+        [email, recoveryHash(ctx.body.code), await hashPassword(password)],
+      )
+      if (!user) throw new Fail(401, 'That email and recovery code do not match.')
+      // Whoever was signed in with the old password has to sign in again.
+      await ctx.db.query('delete from quotegen.sessions where user_id = $1', [user.id])
+      await ctx.db.query('delete from quotegen.rate_limits where key = $1', [`login:${email}`])
+      await startSession(ctx, user.id)
+      const recoveryCode = await newRecoveryCode(ctx, user.id)
+      return { user: { ...publicUser(user), hasRecoveryCode: true }, recoveryCode }
     },
   },
 
@@ -235,6 +269,14 @@ const routes = {
       await ctx.db.query('delete from quotegen.sessions where user_id = $1', [ctx.me.id])
       await startSession(ctx, ctx.me.id)
       return { ok: true }
+    },
+  },
+
+  'POST account/recovery-code': {
+    async run(ctx) {
+      await limit(ctx.db, `password:${ctx.me.id}`, 8, 15)
+      if (!(await checkPassword(String(ctx.body.password ?? '').slice(0, 200), ctx.me.password))) throw new Fail(403, 'Your password is not right.')
+      return { recoveryCode: await newRecoveryCode(ctx, ctx.me.id) }
     },
   },
 

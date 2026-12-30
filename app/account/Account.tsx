@@ -26,27 +26,43 @@ function useAction() {
 
 export default function Account() {
   const { ready, user, accounts, library } = useStore()
+  // Shown once, after sign-up or a reset, before anything else.
+  const [code, setCode] = useState('')
   if (!ready) return <section className="wrap page"><h1>Account</h1><div className="skeleton" /></section>
   return (
     <section className="wrap page">
-      {user ? <Settings user={user} /> : accounts === 'unavailable' ? (
+      {code ? <Code code={code} onDone={() => setCode('')} /> : user ? <Settings user={user} /> : accounts === 'unavailable' ? (
         <>
           <h1>Account</h1>
           <p className="notice">Accounts are unavailable right now. Everything else still works, and what you save is kept on this device.</p>
         </>
-      ) : <SignIn count={library.saved.length + library.collections.length + Object.keys(library.learning).length} />}
+      ) : <SignIn count={library.saved.length + library.collections.length + Object.keys(library.learning).length} onCode={setCode} />}
       <div className="settings"><Appearance /></div>
     </section>
   )
 }
 
-function SignIn({ count }: { count: number }) {
-  const [mode, setMode] = useState<'login' | 'register'>('login')
+function Code({ code, onDone }: { code: string; onDone: () => void }) {
+  return (
+    <div className="stack own-form">
+      <h1>Save your recovery code</h1>
+      <p className="lede">No email is sent. If you forget your password, this code is the only way back in. It is shown only once.</p>
+      <p className="notice"><strong data-testid="recovery-code">{code}</strong></p>
+      <div className="row">
+        <button className="btn" onClick={() => navigator.clipboard.writeText(code).then(() => toast('Code copied'), () => toast('Copy it by hand'))}>Copy the code</button>
+        <button className="btn btn-solid" onClick={onDone}>I have saved it</button>
+      </div>
+    </div>
+  )
+}
+
+function SignIn({ count, onCode }: { count: number; onCode: (code: string) => void }) {
+  const [mode, setMode] = useState<'login' | 'register' | 'recover'>('login')
   const { busy, run, error } = useAction()
   return (
     <div className="split split-even">
       <div>
-        <h1>{mode === 'login' ? 'Welcome back' : 'Make it yours'}</h1>
+        <h1>{mode === 'login' ? 'Welcome back' : mode === 'recover' ? 'Reset your password' : 'Make it yours'}</h1>
         <p className="lede">An account keeps your saved quotes, notes, collections and own lines with you on any device.</p>
         {count > 0 && <p className="notice">What you have saved on this device will move into your account when you sign in.</p>}
       </div>
@@ -55,13 +71,15 @@ function SignIn({ count }: { count: number }) {
           <button role="tab" aria-selected={mode === 'login'} onClick={() => setMode('login')}>Sign in</button>
           <button role="tab" aria-selected={mode === 'register'} onClick={() => setMode('register')}>Create account</button>
         </div>
-        <form key={mode} className="stack" onSubmit={run(async (_, fields) => { await signIn(mode, fields); toast('Signed in') })}>
+        <form key={mode} className="stack" onSubmit={run(async (_, fields) => { const code = await signIn(mode, fields); if (code) onCode(code); toast('Signed in') })}>
           {mode === 'register' && <label>Name<input name="name" required maxLength={60} autoComplete="name" /></label>}
           <label>Email<input name="email" type="email" required maxLength={160} autoComplete="email" /></label>
-          <label>Password<input name="password" type="password" required minLength={8} maxLength={200} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
+          {mode === 'recover' && <label>Recovery code<input name="code" required maxLength={40} autoComplete="off" /></label>}
+          <label>{mode === 'recover' ? 'New password' : 'Password'}<input name="password" type="password" required minLength={8} maxLength={200} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
           {error}
-          <button className="btn btn-solid" disabled={busy}>{busy ? 'One moment' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
-          <p className="muted small">{mode === 'register' ? 'At least 8 characters. Password reset by email is not available yet, so keep it somewhere safe.' : 'Forgotten passwords cannot be reset by email yet.'}</p>
+          <button className="btn btn-solid" disabled={busy}>{busy ? 'One moment' : mode === 'login' ? 'Sign in' : mode === 'recover' ? 'Set new password' : 'Create account'}</button>
+          <p className="muted small">{mode === 'register' ? 'At least 8 characters. You will get a recovery code for a forgotten password.' : mode === 'recover' ? 'Use the code shown when you signed up, or the latest one made on this page. No email is sent.' : 'Forgotten your password? Use your recovery code.'}</p>
+          {mode !== 'register' && <button type="button" className="btn" onClick={() => setMode(mode === 'login' ? 'recover' : 'login')}>{mode === 'login' ? 'Forgot password' : 'Back to sign in'}</button>}
         </form>
       </div>
     </div>
@@ -72,10 +90,13 @@ function Settings({ user }: { user: User }) {
   const profile = useAction()
   const password = useAction()
   const remove = useAction()
+  const recovery = useAction()
+  const [code, setCode] = useState('')
   return (
     <>
       <h1>Account</h1>
       <p className="lede">Signed in as {user.email}. Member since {new Date(user.since).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}.</p>
+      {!user.hasRecoveryCode && <p className="notice">You have no recovery code, so a forgotten password could not be reset. Create one below.</p>}
       <div className="row">
         <Link className="btn btn-solid" href="/saved">Open my library</Link>
         <button className="btn" onClick={() => signOut().then(() => toast('Signed out')).catch((e) => toast(e.message))}>Sign out</button>
@@ -93,6 +114,19 @@ function Settings({ user }: { user: User }) {
           <label>New password<input name="next" type="password" required minLength={8} maxLength={200} autoComplete="new-password" /></label>
           {password.error}
           <button className="btn" disabled={password.busy}>Change password</button>
+        </form>
+        <form className="stack" onSubmit={recovery.run(async (form, f) => {
+          const r = await api<{ recoveryCode: string }>('account/recovery-code', f)
+          form.reset()
+          setCode(r.recoveryCode)
+          renameUser({ ...user, hasRecoveryCode: true })
+        })}>
+          <h2>Recovery code</h2>
+          <p className="muted small">No email is sent, so this code is how you reset a forgotten password. It works once. {user.hasRecoveryCode ? 'You have one; making a new one replaces it.' : 'You have none yet.'}</p>
+          {code && <p className="notice"><strong>{code}</strong><br />Write it down now. It is shown only once.</p>}
+          <label>Your password<input name="password" type="password" required autoComplete="current-password" /></label>
+          {recovery.error}
+          <button className="btn" disabled={recovery.busy}>{user.hasRecoveryCode ? 'Make a new code' : 'Create a code'}</button>
         </form>
         <form className="stack" onSubmit={remove.run(async (_, f) => {
           if (!confirm('Delete your account and everything saved in it? This cannot be undone.')) return

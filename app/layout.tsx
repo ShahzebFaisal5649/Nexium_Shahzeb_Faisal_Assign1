@@ -32,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="wrap">
             <div>
               <p className="wordmark">QuoteGen</p>
-              <p>A small library that names its sources. Built by Shahzeb Faisal for Nexium Assignment 1.</p>
+              <p>A small library that names its sources. Built by Shahzeb Faisal.</p>
             </div>
             <nav aria-label="Footer">
               <Link href="/quotes">Library</Link>

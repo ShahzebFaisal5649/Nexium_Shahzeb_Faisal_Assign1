@@ -1,6 +1,6 @@
 # QuoteGen
 
-A library of quotes that names where each one comes from. Built for Assignment 1 of the Nexium AI-First Web Development Internship by Shahzeb Faisal.
+A library of quotes that names where each one comes from. By Shahzeb Faisal.
 
 Live: https://quotegen-ai.vercel.app. Full documentation: [docs/QuoteGen-Documentation.pdf](docs/QuoteGen-Documentation.pdf).
 
@@ -52,8 +52,8 @@ Tables are created and updated on first use, all inside the `quotegen` schema. W
 ## Limits
 
 - Translated lines are marked as translated; wording differs between editions.
-- There is no password reset and no email verification.
+- No email is sent and addresses are not verified. A forgotten password is reset on the account page with a one-time recovery code, shown at sign-up, after each reset, or made while signed in. Without the code the account cannot be recovered.
+- The contact page opens a public GitHub issue; there is no private channel.
 - Anyone with a postcard or share link can open it.
 - Practice is self-marked: the app does not check what you say.
 - Without WebGL the 3D scenes fall back to flat views. With reduced motion, nothing animates.
-- The course plan is in `30 Days Roadmap.txt`.

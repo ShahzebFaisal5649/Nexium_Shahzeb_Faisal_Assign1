@@ -5,7 +5,7 @@ import { QUOTES, type Quote } from './quotes'
 import { toast } from './toast'
 
 export type { Library }
-export interface User { name: string; email: string; since: string }
+export interface User { name: string; email: string; since: string; hasRecoveryCode?: boolean }
 export interface Postcard { id: string; text: string; author: string; source: string; message: string; sender: string; paper: string; sent: string }
 export interface State {
   ready: boolean
@@ -111,8 +111,8 @@ export async function merge(data: unknown) {
   }
 }
 
-export async function signIn(mode: 'login' | 'register', fields: Record<string, string>) {
-  const { user } = await api<{ user: User }>(`auth/${mode}`, fields)
+export async function signIn(mode: 'login' | 'register' | 'recover', fields: Record<string, string>) {
+  const { user, recoveryCode } = await api<{ user: User; recoveryCode?: string }>(`auth/${mode}`, fields)
   const device = readDevice()
   const carried = device.saved.length + device.own.length + device.collections.length + Object.keys(device.learning).length
   let { library } = await api<{ library: Library }>('library')
@@ -122,6 +122,7 @@ export async function signIn(mode: 'login' | 'register', fields: Record<string, 
     toast('What you saved on this device is now in your account.')
   }
   set({ user, library })
+  return recoveryCode
 }
 
 export async function signOut() {

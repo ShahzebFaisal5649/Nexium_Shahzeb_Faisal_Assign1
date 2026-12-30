@@ -42,6 +42,23 @@ test('register, sign out, sign in; passwords are hashed', async () => {
   assert.equal((await me('POST', 'auth/login', { email: 'a@example.com', password: 'a-long-password' })).status, 200)
 })
 
+test('a recovery code is given at sign-up, resets the password once and can be remade', async () => {
+  const me = client('8'), other = client('9')
+  const made = await me('POST', 'auth/register', account('lost@example.com'))
+  assert.match(made.data.recoveryCode, /^[A-Z2-9]{4} [A-Z2-9]{4} [A-Z2-9]{4}$/)
+  const input = { email: 'lost@example.com', code: made.data.recoveryCode.toLowerCase(), password: 'another-long-password' }
+  assert.equal((await other('POST', 'auth/recover', { ...input, code: 'AAAA AAAA AAAA' })).status, 401)
+  const used = await other('POST', 'auth/recover', input)
+  assert.equal(used.status, 200)
+  assert.notEqual(used.data.recoveryCode, made.data.recoveryCode)
+  assert.equal((await me('GET', 'me')).data.user, null)
+  assert.equal((await other('POST', 'auth/recover', input)).status, 401)
+  assert.equal((await me('POST', 'auth/login', { email: input.email, password: 'a-long-password' })).status, 401)
+  assert.equal((await me('POST', 'auth/login', { email: input.email, password: input.password })).status, 200)
+  assert.equal((await me('POST', 'account/recovery-code', { password: 'wrong-one' })).status, 403)
+  assert.ok((await me('POST', 'account/recovery-code', { password: input.password })).data.recoveryCode)
+})
+
 test('bad input, unknown routes and cross-site posts are refused', async () => {
   const me = client('2')
   assert.equal((await me('POST', 'auth/register', account('not-an-email'))).status, 400)
